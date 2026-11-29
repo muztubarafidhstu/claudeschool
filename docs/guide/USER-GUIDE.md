@@ -174,7 +174,23 @@ Each backup file contains **all data up to that day**, not only that day.
 | SMS fails | *Settings → SMS → Send test*; check the API key/balance, the success text, or the ESP32 IP/key and SIM balance. |
 | Daily backup failed | The backup drive/USB is missing — plug it in or choose the folder again. |
 
-## 12. Keeping it running for 5+ years (owner checklist)
+## 12. Android phone app — ScholarDesk Coaching (coaching centres only)
+
+**Install:** download `ScholarDesk-Coaching.apk` on the phone → open it → allow *Install unknown apps* for your browser or file manager when Android asks → **Install**. Android 7 or newer.
+
+**Activate:** *I have a license key* → enter a **COA-** key, the centre name and logo → **Submit & Check Subscription**. Or send an activation request. School (SCH-) keys don't work on the phone; schools use the Windows app.
+
+**Using it:** everything works like the Windows app (admission with the phone camera, attendance, fees, exams with result SMS, staff pay, Bangla/English). Tap **☰** (top left) for the menu. Wide tables scroll sideways.
+
+**Receipts and result sheets:** they open full-screen. **Save PDF** saves into the phone's **Download › ScholarDesk › PDF** folder, where you can share it on WhatsApp or print it from another device. There is no direct printing from the phone.
+
+**Backups:** saved every day to **Download › ScholarDesk › Backups**. Also turn on **Telegram backup**, so a lost phone does not lose your data.
+
+**Good to know:**
+- The phone has its **own data**. It doesn't sync live with a PC. To move data, use *Backup → Restore* with a backup file.
+- One license works on one device. A PC and a phone need two licenses, or the provider resets the binding when you move.
+
+## 13. Keeping it running for 5+ years (owner checklist)
 1. **Keys:** keep `license_private.pem` and the GitHub/Cloudflare secrets offline (USB + password manager). Losing the license key locks every school within 7 days.
 2. **Monthly:** *Settings → Download license backup* in the panel; ask schools to keep daily backups on.
 3. **Cloudflare free plan:** Worker + D1 database, no server to maintain. Renew **rafid0.com** every year.
