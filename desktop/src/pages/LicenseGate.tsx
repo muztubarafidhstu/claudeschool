@@ -3,7 +3,7 @@ import { GraduationCap, KeyRound, Lock, RefreshCw, Wifi, Cpu, ShieldAlert, Send,
 import { applyEmergencyCode, currentLockId, emergencyAvailable, evaluate, requestActivation, switchLicenseKey, syncOnline, EMERGENCY_DAYS, LOCK_TEXT, type Evaluation, type RegistrationForm } from '../lib/license';
 import { getConfig, setConfig } from '../lib/config';
 import LogoInput from '../components/LogoInput';
-import { getMachineId } from '../lib/platform';
+import { getMachineId, isMobile } from '../lib/platform';
 
 const HEARTBEAT_MS = 15 * 60_000;  // online heartbeat (owner's ON/OFF switch takes effect within 15 min)
 const EVAL_MS = 60_000;            // offline re-evaluation (clock / grace expiry)
@@ -43,10 +43,25 @@ function LicensedGate({ children, onBanner }: { children: ReactNode; onBanner: (
   }, [refresh]);
 
   if (!ev) return <Splash />;
+  // The phone app is for coaching centres only.
+  if (isMobile && !ev.locked && ev.state?.product === 'SCHOOL') return <WrongProduct onDone={refresh} />;
   if (!ev.locked) return <>{children}</>;
   if (ev.reason === 'NEEDS_ACTIVATION') return <Activation onDone={refresh} />;
   if (ev.reason === 'PENDING') return <PendingScreen ev={ev} onRetry={refresh} />;
   return <LockScreen ev={ev} onRetry={refresh} />;
+}
+
+function WrongProduct({ onDone }: { onDone: () => Promise<Evaluation> }) {
+  return (
+    <div className="grid min-h-full place-items-center bg-gradient-to-br from-[#0F172A] to-[#0F3B46] p-4">
+      <div className="card w-full max-w-md space-y-4 p-6 text-center">
+        <GraduationCap className="mx-auto text-brand" size={40} />
+        <h1 className="text-xl font-bold">This app is for coaching centres</h1>
+        <p className="text-sm text-slate-600">This license is for a <b>school</b>. School management runs in the ScholarDesk Pro Windows app. Enter a coaching license key (it starts with <b>COA-</b>), or ask your provider to switch this license to Coaching.</p>
+        <OtherKey onDone={onDone} />
+      </div>
+    </div>
+  );
 }
 
 /** Lock screen: switch to a different license key (e.g. a new Coaching key). */
@@ -114,7 +129,7 @@ function Shell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-full items-center justify-center bg-navy bg-[radial-gradient(ellipse_at_top,_#134e4a_0%,_#0F172A_60%)] p-6">
       <div className="w-full max-w-xl">
-        <div className="mb-6 flex items-center justify-center gap-3 text-2xl font-bold text-white"><GraduationCap className="text-brand" size={36} /> ScholarDesk <span className="text-brand">Pro</span></div>
+        <div className="mb-6 flex items-center justify-center gap-3 text-2xl font-bold text-white"><GraduationCap className="text-brand" size={36} /> ScholarDesk <span className="text-brand">{isMobile ? 'Coaching' : 'Pro'}</span></div>
         {children}
       </div>
     </div>
@@ -133,7 +148,7 @@ function Activation({ onDone }: { onDone: () => Promise<Evaluation> }) {
           <button className={`flex items-center justify-center gap-2 py-3 ${mode === 'key' ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-50'}`} onClick={() => setMode('key')}><KeyRound size={16} /> I have a license key</button>
         </div>
         {mode === 'request' ? <RequestForm onDone={onDone} /> : <KeyForm onDone={onDone} />}
-        <div className="flex items-center gap-2 border-t border-line bg-slate-50 px-6 py-2 text-xs text-slate-500"><Cpu size={14} /> This PC’s hardware ID: <b className="font-mono text-slate-700">{mid}</b></div>
+        <div className="flex items-center gap-2 border-t border-line bg-slate-50 px-6 py-2 text-xs text-slate-500"><Cpu size={14} /> {isMobile ? 'This phone’s ID:' : 'This PC’s hardware ID:'} <b className="font-mono text-slate-700">{mid}</b></div>
       </div>
       <div className="mt-4 rounded-xl bg-white/95"><EmergencyBox ev={null} onDone={onDone} /></div>
     </Shell>
@@ -161,7 +176,7 @@ function KeyForm({ onDone }: { onDone: () => Promise<Evaluation> }) {
   return (
     <form onSubmit={activate} className="space-y-4 p-6">
       <p className="text-sm text-slate-500">{LOCK_TEXT.NEEDS_ACTIVATION.body} An internet connection is required once for activation.</p>
-      <label className="block"><span className="label">School License Key</span>
+      <label className="block"><span className="label">{isMobile ? 'Coaching License Key' : 'School License Key'}</span>
         <input className="input font-mono text-lg uppercase tracking-wider" placeholder="SCH-2026-XXXX-XXXX" value={key} onChange={(e) => setKey(e.target.value.toUpperCase())} required autoFocus /></label>
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">School / coaching name</span><input className="input" placeholder="e.g. Ridom Pathshala" value={name} onChange={(e) => setName(e.target.value)} /></label>
@@ -175,7 +190,7 @@ function KeyForm({ onDone }: { onDone: () => Promise<Evaluation> }) {
 }
 
 function RequestForm({ onDone }: { onDone: () => Promise<Evaluation> }) {
-  const [f, setF] = useState<RegistrationForm>({ product: 'SCHOOL', school_name: '', school_name_bn: '', contact_person: '', phone: '', email: '', address: '', district: '', students_estimate: null, requested_plan: 'TRIAL' });
+  const [f, setF] = useState<RegistrationForm>({ product: isMobile ? 'COACHING' : 'SCHOOL', school_name: '', school_name_bn: '', contact_person: '', phone: '', email: '', address: '', district: '', students_estimate: null, requested_plan: 'TRIAL' });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const set = <K extends keyof RegistrationForm>(k: K, v: RegistrationForm[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -191,8 +206,8 @@ function RequestForm({ onDone }: { onDone: () => Promise<Evaluation> }) {
   }
   return (
     <form onSubmit={submit} className="grid gap-3 p-6 sm:grid-cols-2">
-      <p className="text-sm text-slate-500 sm:col-span-2">Fill in your school’s details. Your request goes to the software provider; the software unlocks automatically when it is approved.</p>
-      <div className="grid grid-cols-2 gap-2 sm:col-span-2">
+      <p className="text-sm text-slate-500 sm:col-span-2">Fill in your {isMobile ? 'coaching centre’s' : 'school’s'} details. Your request goes to the software provider; the software unlocks automatically when it is approved.</p>
+      <div className={`grid grid-cols-2 gap-2 sm:col-span-2 ${isMobile ? 'hidden' : ''}`}>
         {([['SCHOOL', 'School'], ['COACHING', 'Coaching centre']] as const).map(([v, l]) => (
           <button type="button" key={v} onClick={() => set('product', v)} className={`rounded-lg border-2 px-3 py-2.5 text-sm font-semibold ${f.product === v ? 'border-brand bg-brand-soft text-brand-dark' : 'border-line text-slate-600 hover:bg-slate-50'}`}>{l}</button>
         ))}

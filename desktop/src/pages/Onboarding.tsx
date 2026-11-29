@@ -5,7 +5,7 @@ import { Field } from '../components/ui';
 import { applyImportedConfig, saveSettings } from '../lib/config';
 import { importDemoData } from '../lib/demo';
 import { restoreBackup } from '../lib/backup';
-import { pickTextFile } from '../lib/platform';
+import { isMobile, pickTextFile } from '../lib/platform';
 import { loadLicense, type RegistrationForm } from '../lib/license';
 import { getConfig, setConfig } from '../lib/config';
 import LogoInput from '../components/LogoInput';
@@ -57,14 +57,14 @@ export default function Onboarding() {
   return (
     <div className="min-h-full bg-canvas p-8">
       <div className="mx-auto max-w-4xl space-y-6">
-        <div className="flex items-center gap-3 text-2xl font-bold"><GraduationCap className="text-brand" size={34} /> Welcome to ScholarDesk Pro</div>
+        <div className="flex items-center gap-3 text-2xl font-bold"><GraduationCap className="text-brand" size={34} /> Welcome to ScholarDesk {isMobile ? 'Coaching' : 'Pro'}</div>
         <div className="card grid gap-4 p-6 md:grid-cols-2">
-          <h2 className="font-semibold md:col-span-2">School profile (appears on every A4 document)</h2>
-          <Field label="School name (English)"><input className="input" value={school.name} onChange={(e) => setSchool({ ...school, name: e.target.value })} /></Field>
-          <Field label="School name (Bangla)"><input className="input bn" value={school.name_bn} onChange={(e) => setSchool({ ...school, name_bn: e.target.value })} /></Field>
+          <h2 className="font-semibold md:col-span-2">{isMobile ? 'Coaching centre profile (appears on every receipt and result sheet)' : 'School profile (appears on every A4 document)'}</h2>
+          <Field label={isMobile ? 'Centre name (English)' : 'School name (English)'}><input className="input" value={school.name} onChange={(e) => setSchool({ ...school, name: e.target.value })} /></Field>
+          <Field label={isMobile ? 'Centre name (Bangla)' : 'School name (Bangla)'}><input className="input bn" value={school.name_bn} onChange={(e) => setSchool({ ...school, name_bn: e.target.value })} /></Field>
           <Field label="Address"><input className="input" value={school.address} onChange={(e) => setSchool({ ...school, address: e.target.value })} /></Field>
           <Field label="Phone"><input className="input" value={school.phone} onChange={(e) => setSchool({ ...school, phone: e.target.value })} /></Field>
-          <Field label="EIIN"><input className="input" value={school.eiin} onChange={(e) => setSchool({ ...school, eiin: e.target.value })} /></Field>
+          {!isMobile && <Field label="EIIN"><input className="input" value={school.eiin} onChange={(e) => setSchool({ ...school, eiin: e.target.value })} /></Field>}
           <Field label="Principal / Director"><input className="input" value={school.principal} onChange={(e) => setSchool({ ...school, principal: e.target.value })} /></Field>
           <div className="md:col-span-2"><span className="label">Logo</span><LogoInput value={school.logo} onChange={(v) => setSchool({ ...school, logo: v })} /></div>
         </div>

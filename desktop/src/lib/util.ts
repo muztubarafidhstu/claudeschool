@@ -38,3 +38,7 @@ export function uid(prefix: string) {
 }
 
 export function clsx(...a: (string | false | null | undefined)[]) { return a.filter(Boolean).join(' '); }
+
+/** Toast usable outside React components (set by AppProvider). */
+export let toastGlobal: ((text: string, kind?: 'ok' | 'err') => void) | null = null;
+export function setToastGlobal(fn: typeof toastGlobal) { toastGlobal = fn; }

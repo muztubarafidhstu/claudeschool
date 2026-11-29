@@ -4,6 +4,7 @@ import { loadSettings, saveSettings, type AppSettings } from '../lib/config';
 import { checkPin, type PinKind } from '../lib/pin';
 import { translate, type TKey } from '../lib/i18n';
 import { Modal } from './ui';
+import { setToastGlobal } from '../lib/util';
 
 interface Toast { id: number; kind: 'ok' | 'err'; text: string }
 interface Ctx {
@@ -52,6 +53,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t, { id, kind, text }]);
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4200);
   }, []);
+  useEffect(() => { setToastGlobal(toast); return () => setToastGlobal(null); }, [toast]);
 
   const requirePin = useCallback((kind: PinKind, reason: string) => new Promise<boolean>((resolve) => setPin({ kind, reason, resolve })), []);
 
@@ -67,7 +69,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }}>
       {children}
       {pin && <PinDialog kind={pin.kind} reason={pin.reason} onDone={(ok) => { pin.resolve(ok); setPin(null); }} />}
-      <div className="pointer-events-none fixed bottom-4 right-4 z-[200] flex flex-col gap-2">
+      <div className="pointer-events-none fixed bottom-4 left-4 right-4 z-[200] items-end sm:left-auto flex flex-col gap-2">
         {toasts.map((t) => (
           <div key={t.id} className={`pointer-events-auto flex max-w-sm items-start gap-2 rounded-lg px-4 py-3 text-sm text-white shadow-lg ${t.kind === 'ok' ? 'bg-navy' : 'bg-bad'}`}>
             {t.kind === 'ok' ? <CheckCircle2 size={18} className="shrink-0 text-ok" /> : <AlertTriangle size={18} className="shrink-0" />} {t.text}

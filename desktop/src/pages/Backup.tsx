@@ -8,7 +8,7 @@ import {
   backupToDrive, backupToFolder, backupToTelegram, getPrefs, getStatus, listFolder, pickFolder, readFromFolder, setPrefs,
   telegramFindChat, KEEP_DAILY, type BackupPrefs, type BackupStatus, type FolderFile,
 } from '../lib/autobackup';
-import { pickTextFile } from '../lib/platform';
+import { isMobile, pickTextFile } from '../lib/platform';
 import { todayISO } from '../lib/util';
 
 const when = (iso?: string) => (iso ? new Date(iso).toLocaleString() : 'never');
@@ -68,9 +68,9 @@ export default function Backup() {
             <Field label="Backup folder" className="min-w-[280px] flex-1">
               <div className="input truncate bg-slate-50 font-mono text-xs">{prefs.localFolder ?? 'Not chosen yet'}</div>
             </Field>
-            <button className="btn-ghost" disabled={!!busy} onClick={() => run('pick', async () => { const f = await pickFolder(); if (f) await save({ ...prefs, localFolder: f }); })}><FolderOpen size={16} /> Choose folder</button>
+            {!isMobile && <button className="btn-ghost" disabled={!!busy} onClick={() => run('pick', async () => { const f = await pickFolder(); if (f) await save({ ...prefs, localFolder: f }); })}><FolderOpen size={16} /> Choose folder</button>}
           </div>
-          <p className="text-xs text-slate-500">Tip: choose a folder on another drive (D:, a USB drive) or a Google Drive / OneDrive desktop folder, so a broken C: drive cannot take the backups with it.</p>
+          {isMobile ? <p className="text-xs text-slate-500">Backups are saved in the phone’s <b>Download › ScholarDesk › Backups</b> folder. Also turn on Telegram below, so a lost or broken phone does not take your data with it.</p> : <p className="text-xs text-slate-500">Tip: choose a folder on another drive (D:, a USB drive) or a Google Drive / OneDrive desktop folder, so a broken C: drive cannot take the backups with it.</p>}
           <Switch checked={prefs.localAuto} onChange={(v) => save({ ...prefs, localAuto: v })} label="Automatic daily backup on the first app start" desc={`Keeps the newest ${KEEP_DAILY} daily backups. Manual backups are never deleted automatically.`} />
           <Status kind="local" />
           <button className="btn-primary" disabled={!!busy || !prefs.localFolder} onClick={() => run('local', async () => { const p = await backupToFolder(settings, true); toast(`Saved: ${p}`); })}><Download size={16} /> {busy === 'local' ? 'Saving…' : 'Back up now'}</button>
@@ -89,7 +89,7 @@ export default function Backup() {
       </Card>
 
       {/* ---------------- Google Drive ---------------- */}
-      <Card title={<span className="flex items-center gap-2"><CloudUpload size={18} /> Google Drive (daily, automatic when online)</span>} actions={driveConnected ? <span className="badge bg-emerald-50 text-ok">Connected</span> : null}>
+      {!isMobile && <Card title={<span className="flex items-center gap-2"><CloudUpload size={18} /> Google Drive (daily, automatic when online)</span>} actions={driveConnected ? <span className="badge bg-emerald-50 text-ok">Connected</span> : null}>
         <div className="space-y-4 p-5">
           <p className="text-sm text-slate-600">A small text-only copy (photos removed) goes into a <b>ScholarDesk_Backups</b> folder in the school’s Google Drive. The app can only see files it created.</p>
           {!driveConfigured() ? (
@@ -114,7 +114,7 @@ export default function Backup() {
             </>
           )}
         </div>
-      </Card>
+      </Card>}
 
       {/* ---------------- Telegram ---------------- */}
       <Card title={<span className="flex items-center gap-2"><Send size={18} /> Telegram (daily, automatic when online)</span>} actions={prefs.telegram.enabled && prefs.telegram.chatId ? <span className="badge bg-emerald-50 text-ok">On</span> : null}>

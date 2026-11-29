@@ -13,7 +13,7 @@ import { LICENSE_API, switchLicenseKey } from '../lib/license';
 import { changePin } from '../lib/pin';
 import { importDemoData } from '../lib/demo';
 import { previewPromotion, runPromotion, type PromotionPreview } from '../lib/promotion';
-import { pickTextFile, saveTextFile } from '../lib/platform';
+import { isMobile, pickTextFile, saveTextFile } from '../lib/platform';
 import { loadLicense, syncOnline } from '../lib/license';
 import { useEffect } from 'react';
 
@@ -226,7 +226,7 @@ function SchoolTab() {
           </Field>
         </div>
       </Card>
-      <Card title="Photo folder">
+      {!isMobile && <Card title="Photo folder">
         <div className="space-y-3 p-4">
           <p className="text-sm text-slate-600">Choose a folder and every student and staff photo is also saved there as a picture file (for example <code>260512_Sadia_Rahman.jpg</code>) — handy for ID cards, printing or your own records.</p>
           <div className="flex flex-wrap items-end gap-2">
@@ -236,7 +236,7 @@ function SchoolTab() {
           </div>
           <PhotoExport />
         </div>
-      </Card>
+      </Card>}
       <Card title={`Default fees per ${terms(settings).group.toLowerCase()} (pre-filled on admission)`}>
         <div className="overflow-x-auto p-4">
           <table className="table">

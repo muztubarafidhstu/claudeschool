@@ -59,3 +59,14 @@ body { background: #F4F7FA; color: #0F172A; -webkit-font-smoothing: antialiased;
   .a4 { box-shadow: none !important; margin: 0 !important; break-after: page; page-break-after: always; }
   .a4:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* Phone / narrow screens: wide tables scroll sideways inside their card instead of stretching the page. */
+main .card, main .grid > *, main .flex > * { min-width: 0; }
+@media (max-width: 640px) {
+  .table th, .table td { padding: 8px 10px; white-space: nowrap; }
+  .table td .bn, .table td small { white-space: nowrap; }
+  h1 { word-break: break-word; }
+}
+/* Phone: in-app A4 previews shrink to the screen width */
+@media (max-width: 640px) { #print-portal .a4 { zoom: .46; } }
+@media (min-width: 420px) and (max-width: 640px) { #print-portal .a4 { zoom: .52; } }

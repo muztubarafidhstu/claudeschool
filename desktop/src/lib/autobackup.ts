@@ -10,7 +10,7 @@ import type { AppSettings } from './config';
 import { getConfig, setConfig } from './config';
 import { buildBackup } from './backup';
 import { getDriveAuth, uploadBackup } from './gdrive';
-import { httpFetch, invoke, isTauri } from './platform';
+import { httpFetch, invoke, isMobile, isTauri } from './platform';
 import { syncOnline } from './license';
 import { pad2, todayISO } from './util';
 
@@ -30,7 +30,15 @@ export interface FolderFile { name: string; size: number; modified: number }
 const DEFAULT_PREFS: BackupPrefs = { localFolder: null, localAuto: true, driveAuto: true, telegram: { enabled: false, botToken: '', chatId: '' } };
 export const KEEP_DAILY = 30;
 
-export const getPrefs = async () => ({ ...DEFAULT_PREFS, ...(await getConfig<Partial<BackupPrefs>>('backup_prefs', {})) }) as BackupPrefs;
+export const getPrefs = async () => {
+  const p = { ...DEFAULT_PREFS, ...(await getConfig<Partial<BackupPrefs>>('backup_prefs', {})) } as BackupPrefs;
+  // Phone: backups always go to Download/ScholarDesk/Backups (no folder picker on Android).
+  if (isMobile && isTauri && !p.localFolder) {
+    p.localFolder = await invoke<string>('user_dir', { sub: 'Backups' }).catch(() => null);
+    if (p.localFolder) await setConfig('backup_prefs', p);
+  }
+  return p;
+};
 export const setPrefs = (p: BackupPrefs) => setConfig('backup_prefs', p);
 export const getStatus = () => getConfig<BackupStatus>('backup_status', {});
 async function mark(kind: 'local' | 'drive' | 'telegram', ok: boolean, daily: boolean, error?: string) {

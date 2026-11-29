@@ -1,8 +1,8 @@
-import { isTauri } from './platform';
+import { isMobile, isTauri } from './platform';
 
 /** Tauri auto-updater: checks https://school.rafid0.com/api/v1/updates/{{target}}/{{arch}}/{{current_version}}. */
 export async function checkForUpdates() {
-  if (!isTauri || import.meta.env.DEV) return;
+  if (!isTauri || isMobile || import.meta.env.DEV) return;
   try {
     const { check } = await import('@tauri-apps/plugin-updater');
     const update = await check();
