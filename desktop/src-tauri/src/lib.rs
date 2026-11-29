@@ -2,6 +2,7 @@ mod backupfs;
 mod db;
 mod emergency;
 mod license;
+mod mobile;
 mod oauth;
 
 use db::{Db, ExecResult, Stmt};
@@ -105,28 +106,48 @@ async fn http_request(method: String, url: String, content_type: Option<String>,
     Ok((status, text.chars().take(2000).collect()))
 }
 
+/// Phone: folder in Download/ScholarDesk (created if needed).
+#[tauri::command]
+fn user_dir(sub: String) -> CmdResult<String> {
+    mobile::user_dir(&sub).map(|p| p.to_string_lossy().into_owned())
+}
+
+/// Phone: save a generated file (PDF, CSV…) into Download/ScholarDesk/<sub>.
+#[tauri::command]
+fn save_user_file(sub: String, name: String, data: String) -> CmdResult<String> {
+    mobile::save_file(&sub, &name, &data)
+}
+
 #[tauri::command]
 fn start_oauth_listener(app: tauri::AppHandle) -> CmdResult<u16> {
     oauth::start(app)
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    #[allow(unused_mut)]
+    let mut builder = tauri::Builder::default();
+    #[cfg(desktop)]
+    {
         // Grant the webcam to our own app window (student/staff photo capture) instead of
         // relying on the WebView2/WKWebView prompt, which can be hidden or remembered as "Block".
-        .on_permission_request(|_, kind| match kind {
-            tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
-            _ => tauri::webview::PermissionResponse::Default,
-        })
+        builder = builder
+            .on_permission_request(|_, kind| match kind {
+                tauri::webview::PermissionKind::Camera => tauri::webview::PermissionResponse::Allow,
+                _ => tauri::webview::PermissionResponse::Default,
+            })
+            .plugin(tauri_plugin_process::init())
+            .plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_http::init())
-        .plugin(tauri_plugin_process::init())
-        .plugin(tauri_plugin_updater::Builder::new().build())
         .setup(|app| {
             let dir = app.path().app_data_dir()?;
             std::fs::create_dir_all(&dir)?;
+            mobile::init(dir.clone(), None);
             let conn = db::open(&dir.join("scholardesk.db")).map_err(|e| format!("Database error: {e}"))?;
             app.manage(Db(std::sync::Mutex::new(conn)));
             Ok(())
@@ -146,6 +167,8 @@ pub fn run() {
             photo_write,
             safety_backup_dir,
             http_request,
+            user_dir,
+            save_user_file,
             start_oauth_listener
         ])
         .run(tauri::generate_context!())

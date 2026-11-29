@@ -1,0 +1,70 @@
+# Android APK — ScholarDesk Coaching (coaching centres only).
+# Builds an APK; signs it when the repository secrets ANDROID_KEYSTORE_B64 / ANDROID_KEYSTORE_PASSWORD exist,
+# otherwise uploads the unsigned APK as an artifact (sign it with the same keystore before installing).
+name: Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [scholardesk-pro-v1]
+    paths: ['.github/workflows/android.yml']
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: desktop
+        shell: bash
+    env:
+      VITE_PREVIEW_BUILD: '0'
+      VITE_MOBILE: '1'
+      VITE_LICENSE_API: https://school.rafid0.com/api/v1
+      SD_EMERGENCY_SECRET: ${{ secrets.SD_EMERGENCY_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: dtolnay/rust-toolchain@stable
+        with: { targets: 'aarch64-linux-android,armv7-linux-androideabi' }
+      - uses: swatinem/rust-cache@v2
+        with: { workspaces: 'desktop/src-tauri -> target' }
+      - run: npm ci
+      - name: Android project
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          rm -f src-tauri/capabilities/desktop.json        # updater / restart are desktop-only
+          npx tauri android init --ci
+          npx tauri icon src-tauri/icons/source.png
+          m=src-tauri/gen/android/app/src/main/AndroidManifest.xml
+          sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />#' $m
+          sed -i 's#<application#<application android:requestLegacyExternalStorage="true"#' $m
+          cat $m
+      - name: Build APK
+        run: |
+          export NDK_HOME="$ANDROID_NDK_LATEST_HOME"
+          npx tauri android build --apk --target aarch64 armv7
+          find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -exec ls -la {} \;
+      - name: Sign (when keystore secret is set)
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*release*.apk' | head -1)
+          cp "$apk" ScholarDesk-Coaching-unsigned.apk
+          if [ -z "$KS" ]; then echo "::notice::No keystore secret — unsigned APK uploaded as an artifact."; exit 0; fi
+          echo "$KS" | base64 -d > ks.jks
+          bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$bt/zipalign" -f -p 4 ScholarDesk-Coaching-unsigned.apk aligned.apk
+          "$bt/apksigner" sign --ks ks.jks --ks-pass env:KS_PASS --out ScholarDesk-Coaching.apk aligned.apk
+          rm ks.jks
+          "$bt/apksigner" verify ScholarDesk-Coaching.apk
+          gh release view installer >/dev/null 2>&1 && gh release upload installer ScholarDesk-Coaching.apk --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ScholarDesk-Coaching-Android
+          path: desktop/ScholarDesk-Coaching*.apk
+          if-no-files-found: error

@@ -19,8 +19,55 @@ pub struct GraceClaims {
     pub exp: i64,
 }
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn raw_device_id() -> String {
+    machine_uid::get().unwrap_or_else(|_| "unknown-machine".into())
+}
+
+/// Android: Settings.Secure.ANDROID_ID (stable for this app on this phone, also after reinstall).
+/// Falls back to a random id kept in the app's data folder.
+#[cfg(target_os = "android")]
+fn raw_device_id() -> String {
+    android_id().unwrap_or_else(|| crate::mobile::fallback_device_id())
+}
+
+#[cfg(target_os = "android")]
+fn android_id() -> Option<String> {
+    use jni::objects::{JObject, JString};
+    let ctx = ndk_context::android_context();
+    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
+    let mut env = vm.attach_current_thread().ok()?;
+    let context = unsafe { JObject::from_raw(ctx.context().cast()) };
+    let resolver = env
+        .call_method(&context, "getContentResolver", "()Landroid/content/ContentResolver;", &[])
+        .ok()?
+        .l()
+        .ok()?;
+    let key = env.new_string("android_id").ok()?;
+    let id = env
+        .call_static_method(
+            "android/provider/Settings$Secure",
+            "getString",
+            "(Landroid/content/ContentResolver;Ljava/lang/String;)Ljava/lang/String;",
+            &[(&resolver).into(), (&key).into()],
+        )
+        .ok()?
+        .l()
+        .ok()?;
+    if id.is_null() {
+        return None;
+    }
+    let s: String = env.get_string(&JString::from(id)).ok()?.into();
+    if s.is_empty() { None } else { Some(format!("android:{s}")) }
+}
+
+#[cfg(target_os = "ios")]
+fn raw_device_id() -> String {
+    crate::mobile::fallback_device_id()
+}
+
 pub fn machine_id() -> String {
-    let raw = machine_uid::get().unwrap_or_else(|_| "unknown-machine".into());
+    let raw = raw_device_id();
     let digest = Sha256::digest(format!("scholardesk::{raw}").as_bytes());
     format!("HW-{}", hex::encode_upper(&digest[..6]))
 }

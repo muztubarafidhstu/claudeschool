@@ -1,0 +1,14 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ScholarDesk Coaching",
+  "identifier": "com.rafid0.scholardesk.coaching",
+  "build": {
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [{ "title": "ScholarDesk Coaching" }]
+  },
+  "bundle": {
+    "android": { "minSdkVersion": 24 }
+  }
+}
