@@ -55,7 +55,14 @@ jobs:
         run: |
           apk=$(find src-tauri/gen/android/app/build/outputs/apk -name '*universal*release*.apk' | head -1)
           cp "$apk" ScholarDesk-Coaching-unsigned.apk
-          if [ -z "$KS" ]; then echo "::notice::No keystore secret — unsigned APK uploaded as an artifact."; exit 0; fi
+          if [ -z "$KS" ]; then
+            echo "::notice::No keystore secret — publishing the unsigned APK (+ apksigner.jar) to the android-unsigned release for signing elsewhere."
+            bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+            cp "$bt/lib/apksigner.jar" apksigner.jar
+            gh release view android-unsigned >/dev/null 2>&1 || gh release create android-unsigned --prerelease --title "Android build (unsigned)" --notes "Unsigned build output — not for installing. The signed app is ScholarDesk-Coaching.apk in the installer release." --target "${GITHUB_SHA}"
+            gh release upload android-unsigned ScholarDesk-Coaching-unsigned.apk apksigner.jar --clobber
+            exit 0
+          fi
           echo "$KS" | base64 -d > ks.jks
           bt=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$bt/zipalign" -f -p 4 ScholarDesk-Coaching-unsigned.apk aligned.apk
